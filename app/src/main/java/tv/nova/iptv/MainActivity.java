@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PictureInPictureParams;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -55,7 +57,7 @@ import android.widget.Toast;
  * Tüm arayüz ve hesap işleri sunucudaki siteden gelir; site güncellenince uygulama da güncellenmiş olur.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "1.3.0";
+    private static final String VERSION = "1.3.1";
     private static final int REQ_FILE = 77;
 
     private SharedPreferences prefs;
@@ -92,6 +94,7 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean("askedNotif", true).apply();
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 5);
         }
+        installCrashLog();
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFF070A13);
         getWindow().setStatusBarColor(0xFF070A13);
@@ -112,7 +115,41 @@ public class MainActivity extends Activity {
         setupWebView();
         watchNetwork();
         baseUrl = prefs.getString("url", "");
+        showLastCrash();
         if (baseUrl.isEmpty()) askServer(true); else load();
+    }
+
+    // ───────── çökme kaydı: uygulama çökerse bir sonraki açılışta nedenini gösterir ─────────
+    private void installCrashLog() {
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread t, Throwable e) {
+                try {
+                    java.io.StringWriter sw = new java.io.StringWriter();
+                    e.printStackTrace(new java.io.PrintWriter(sw));
+                    String txt = "v" + VERSION + " Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ") " + Build.MODEL + "\n" + sw;
+                    if (txt.length() > 3500) txt = txt.substring(0, 3500);
+                    prefs.edit().putString("crash", txt).commit();
+                } catch (Throwable ignored) { }
+                if (old != null) old.uncaughtException(t, e);
+            }
+        });
+    }
+
+    private void showLastCrash() {
+        final String c = prefs.getString("crash", "");
+        if (c == null || c.isEmpty()) return;
+        prefs.edit().remove("crash").apply();
+        new AlertDialog.Builder(this)
+                .setTitle("Uygulama son seferde kapandı")
+                .setMessage("Bu hata metnini geliştiriciye gönder:\n\n" + c)
+                .setPositiveButton("Kopyala", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        try { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("nova-hata", c)); Toast.makeText(MainActivity.this, "Kopyalandı", Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) { }
+                    }
+                })
+                .setNegativeButton("Kapat", null)
+                .show();
     }
 
     // ───────── sunucu adresi ─────────
@@ -470,7 +507,7 @@ public class MainActivity extends Activity {
                             .setBeepEnabled(false)
                             .setOrientationLocked(false)
                             .initiateScan();
-                } catch (Exception e) { Toast.makeText(MainActivity.this, "Kamera açılamadı.", Toast.LENGTH_SHORT).show(); }
+                } catch (Throwable e) { Toast.makeText(MainActivity.this, "Kamera açılamadı.", Toast.LENGTH_SHORT).show(); }
             } });
         }
         @JavascriptInterface public void exit() { runOnUiThread(new Runnable() { @Override public void run() { finish(); } }); }
