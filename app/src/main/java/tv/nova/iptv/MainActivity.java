@@ -57,7 +57,7 @@ import android.widget.Toast;
  * Tüm arayüz ve hesap işleri sunucudaki siteden gelir; site güncellenince uygulama da güncellenmiş olur.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "1.3.1";
+    private static final String VERSION = "1.3.2";
     private static final int REQ_FILE = 77;
 
     private SharedPreferences prefs;
