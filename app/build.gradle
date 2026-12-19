@@ -10,8 +10,8 @@ android {
         applicationId 'tv.nova.iptv'
         minSdk 21          // Android 5.0 ve üstü
         targetSdk 34
-        versionCode 1
-        versionName '1.0.0'
+        versionCode 3
+        versionName '1.2.0'
         resValue 'string', 'nova_default_url', NOVA_DEFAULT_URL
     }
 

@@ -8,7 +8,7 @@ Android 4.x desteklenmez: o sürümlerin içindeki tarayıcı motoru HLS/DASH ya
 Cihazdaki *Android System WebView* (ya da Chrome) Play Store'dan güncel tutulmalı.
 
 **Uygulamanın eklediği şeyler:** tam ekran video + otomatik yatay, ekran kapanmaz, geri tuşu (sayfa geri → çıkmak için iki kez bas),
-pencere içinde pencere (PiP, Android 8+), uzaktan kumanda tuşları (kanal +/−, oynat/duraklat), Android TV ana ekranında simge,
+pencere içinde pencere (PiP, Android 8+), sayfa yüklenirken ince ilerleme çubuğu, internet geri gelince otomatik yenileme, ayarlar (yatay kilit / PiP / ekran açık kalsın: profil menüsü → *Uygulama ayarları*), yeni sürüm bildirimi, arka planda ses (bildirimden durdurulur; Android 13+ ilk açılışta bildirim izni ister), uzaktan kumanda tuşları (kanal +/−, oynat/duraklat), Android TV ana ekranında simge,
 http:// ve https:// sunucular, dosya seçici (M3U yükleme), bağlantı koparsa "Tekrar dene" ekranı, sunucu adresini sonradan değiştirme
 (profil menüsü → *Sunucuyu değiştir*).
 
@@ -25,8 +25,7 @@ Klasörü *Open* ile aç, **Build → Build Bundle(s) / APK(s) → Build APK(s)*
 Komut satırı: `./gradlew assembleRelease` (JDK 17 + Android SDK 34 gerekir).
 
 ## Sunucuya koymak (siteden indirme)
-APK'yı Nova sunucunun **`data/app/`** klasörüne yükle (Pterodactyl dosya yöneticisi; klasör yoksa oluştur). Dosya adı önemli değil, en yenisi kullanılır
-(örn. `Nova-IPTV.apk`). Sonra sitede profil menüsünde ve giriş sayfasında **Android uygulamasını indir** bağlantısı görünür.
+APK'yı Nova sunucunun **`data/app/`** klasörüne yükle (Pterodactyl dosya yöneticisi; klasör yoksa oluştur). En yenisi kullanılır. Dosya adına sürümü yazarsan (örn. `Nova-IPTV-1.1.0.apk`) uygulamayı kullananlara "yeni sürüm var" bildirimi gider. Sonra sitede profil menüsünde ve giriş sayfasında **Android uygulamasını indir** bağlantısı görünür.
 Kullanıcılar telefonda indirirken Android "bilinmeyen kaynaklardan yükle" iznini isteyebilir; bu normaldir.
 
 ## Ayarlar

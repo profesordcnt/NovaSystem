@@ -8,20 +8,29 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.res.ColorStateList;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Rational;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.DownloadListener;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -30,6 +39,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -42,7 +52,7 @@ import android.widget.Toast;
  * Tüm arayüz ve hesap işleri sunucudaki siteden gelir; site güncellenince uygulama da güncellenmiş olur.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "1.0.0";
+    private static final String VERSION = "1.2.0";
     private static final int REQ_FILE = 77;
 
     private SharedPreferences prefs;
@@ -57,13 +67,32 @@ public class MainActivity extends Activity {
     private boolean errored = false;
     private boolean inPip = false;
     private long lastBack = 0;
+    private ProgressBar bar;
+    private ConnectivityManager.NetworkCallback netCb;
+    private boolean clearHist = false;
+    private boolean playing = false;
+    private String playTitle = "Nova IPTV";
+    private static MainActivity inst;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable autoRetry = new Runnable() {
+        @Override public void run() {
+            if (errored && !baseUrl.isEmpty() && web != null) { load(); }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        inst = this;
         prefs = getSharedPreferences("nova", MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED && !prefs.getBoolean("askedNotif", false)) {
+            prefs.edit().putBoolean("askedNotif", true).apply();
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 5);
+        }
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFF070A13);
+        getWindow().setStatusBarColor(0xFF070A13);
+        getWindow().setNavigationBarColor(0xFF070A13);
         setContentView(root);
         try {
             web = new WebView(this);
@@ -76,7 +105,9 @@ public class MainActivity extends Activity {
         }
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         buildErrorBox();
+        buildBar();
         setupWebView();
+        watchNetwork();
         baseUrl = prefs.getString("url", "");
         if (baseUrl.isEmpty()) askServer(true); else load();
     }
@@ -120,10 +151,39 @@ public class MainActivity extends Activity {
 
     private void load() {
         errored = false;
+        clearHist = true;
         errorBox.setVisibility(View.GONE);
         web.loadUrl(baseUrl + "/");
         web.requestFocus();
     }
+
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private void buildBar() {
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(ColorStateList.valueOf(0xFF8B7BFF));
+        bar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3));
+        lp.gravity = Gravity.TOP;
+        root.addView(bar, lp);
+    }
+
+    /** Hata ekranındayken internet geri gelirse sayfayı kendiliğinden yeniler. */
+    private void watchNetwork() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            netCb = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) {
+                    runOnUiThread(new Runnable() { @Override public void run() { if (errored && !baseUrl.isEmpty()) load(); } });
+                }
+            };
+            cm.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), netCb);
+        } catch (Exception ignored) { netCb = null; }
+    }
+
+    private boolean pref(String k) { return prefs.getBoolean(k, true); }
 
     // ───────── WebView ─────────
     private void setupWebView() {
@@ -146,14 +206,30 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setBackgroundColor(0xFF070A13);
         web.addJavascriptInterface(new Bridge(), "NovaApp");
+        web.setDownloadListener(new DownloadListener() {
+            @Override public void onDownloadStart(String url, String ua, String cd, String mime, long len) {
+                // APK / yedek gibi indirmeleri cihazın tarayıcısına devret
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+            }
+        });
 
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return route(Uri.parse(url)); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return route(r.getUrl()); }
             @Override public void onPageStarted(WebView v, String url, Bitmap f) { errored = false; }
-            @Override public void onPageFinished(WebView v, String url) { if (!errored) errorBox.setVisibility(View.GONE); }
+            @Override public void onPageFinished(WebView v, String url) {
+                if (errored) return;
+                errorBox.setVisibility(View.GONE);
+                if (clearHist) { clearHist = false; v.clearHistory(); }
+                CookieManager.getInstance().flush();
+            }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                // WebView işlemi çöktü/öldürüldü (bellek): uygulamayı çökertmek yerine yeniden başlat
+                runOnUiThread(new Runnable() { @Override public void run() { recreate(); } });
+                return true;
+            }
             @Override public void onReceivedError(WebView v, int code, String desc, String failingUrl) {
-                if (Build.VERSION.SDK_INT < 23) showError(desc);
+                if (Build.VERSION.SDK_INT < 23 && failingUrl != null && failingUrl.startsWith(baseUrl)) showError(desc);
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (Build.VERSION.SDK_INT >= 23 && r.isForMainFrame()) showError(e.getDescription() == null ? "" : e.getDescription().toString());
@@ -169,6 +245,11 @@ public class MainActivity extends Activity {
                 enterFull();
             }
             @Override public void onHideCustomView() { hideCustom(); }
+            @Override public void onProgressChanged(WebView v, int p) {
+                if (bar == null) return;
+                bar.setProgress(p);
+                bar.setVisibility(p >= 100 ? View.GONE : View.VISIBLE);
+            }
             @Override public Bitmap getDefaultVideoPoster() { return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888); }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);
@@ -214,6 +295,8 @@ public class MainActivity extends Activity {
         errorText.setText(baseUrl + "\n" + (why == null || why.isEmpty() ? "İnternet bağlantını ve sunucunun açık olduğunu kontrol et." : why));
         errorBox.setVisibility(View.VISIBLE);
         errorBox.bringToFront();
+        handler.removeCallbacks(autoRetry);
+        handler.postDelayed(autoRetry, 10000);
         Button first = (Button) errorBox.getChildAt(2);
         if (first != null) first.requestFocus();
     }
@@ -227,8 +310,9 @@ public class MainActivity extends Activity {
     }
 
     private void enterFull() {
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (pref("landscape")) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        if (pref("awake")) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 28) getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         applyImmersive();
     }
 
@@ -286,7 +370,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (customView != null && Build.VERSION.SDK_INT >= 26) {
+        if (customView != null && pref("pip") && Build.VERSION.SDK_INT >= 26) {
             try { enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(new Rational(16, 9)).build()); } catch (Exception ignored) { }
         }
     }
@@ -296,8 +380,43 @@ public class MainActivity extends Activity {
         inPip = isInPip;
     }
 
-    @Override protected void onPause() { super.onPause(); if (web != null && !inPip) web.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (web != null) { web.onResume(); } }
+    private boolean pipNow() { return inPip || (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()); }
+
+    @Override protected void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
+        if (web == null) return;
+        if (pipNow()) return;
+        if (playing && pref("bg")) { startBgService(); return; }  // ses sürsün: WebView'i durdurma
+        web.onPause();
+    }
+
+    private void startBgService() {
+        try {
+            Intent i = new Intent(this, PlaybackService.class).putExtra(PlaybackService.EXTRA_TITLE, playTitle);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+        } catch (Exception ignored) { }
+    }
+
+    private void stopBgService() { try { stopService(new Intent(this, PlaybackService.class)); } catch (Exception ignored) { } }
+
+    /** Bildirimdeki "Durdur" düğmesi. */
+    static void stopFromNotification() {
+        final MainActivity a = inst;
+        if (a == null || a.web == null) return;
+        a.runOnUiThread(new Runnable() { @Override public void run() {
+            a.web.evaluateJavascript("(function(){var v=document.getElementById('video');if(v)v.pause();})()", null);
+            a.playing = false;
+            if (!a.hasWindowFocus()) a.web.onPause();
+        } });
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        // PiP penceresi kapatılırsa (X) etkinlik durur: videoyu da durdur
+        if (web != null && !pipNow() && !(playing && pref("bg"))) web.onPause();
+    }
+    @Override protected void onResume() { super.onResume(); stopBgService(); if (web != null) { web.onResume(); } }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         if (req == REQ_FILE && fileCb != null) {
@@ -308,6 +427,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        stopBgService();
+        if (inst == this) inst = null;
+        if (netCb != null) { try { ((ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCb); } catch (Exception ignored) { } netCb = null; }
         if (web != null) { root.removeView(web); web.destroy(); }
         super.onDestroy();
     }
@@ -316,6 +439,16 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface public String version() { return VERSION; }
         @JavascriptInterface public void changeServer() { runOnUiThread(new Runnable() { @Override public void run() { askServer(false); } }); }
+        @JavascriptInterface public String getSettings() {
+            return "{\"landscape\":" + pref("landscape") + ",\"pip\":" + pref("pip") + ",\"awake\":" + pref("awake") + ",\"bg\":" + pref("bg") + "}";
+        }
+        @JavascriptInterface public void setSetting(String key, boolean on) {
+            if ("landscape".equals(key) || "pip".equals(key) || "awake".equals(key) || "bg".equals(key)) prefs.edit().putBoolean(key, on).apply();
+        }
+        @JavascriptInterface public void setPlaying(boolean on, String title) {
+            playing = on;
+            if (title != null && !title.trim().isEmpty()) playTitle = title.trim();
+        }
         @JavascriptInterface public void exit() { runOnUiThread(new Runnable() { @Override public void run() { finish(); } }); }
     }
 }
