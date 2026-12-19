@@ -1,0 +1,35 @@
+name: APK derle
+
+on:
+  workflow_dispatch:        # Actions sekmesinden "Run workflow" ile elle çalıştır
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android SDK bileşenleri
+        run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
+
+      - name: APK derle
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: APK adını düzenle
+        run: cp app/build/outputs/apk/release/app-release.apk Nova-IPTV.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nova-IPTV-apk
+          path: Nova-IPTV.apk
