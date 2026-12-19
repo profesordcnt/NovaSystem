@@ -1,0 +1,42 @@
+# Nova IPTV Android uygulaması
+
+Nova sitesini tam ekran, cihaza uygun bir uygulama olarak açar. Arayüz ve hesap işleri sunucudaki siteden gelir;
+site güncellenince uygulama da güncellenmiş olur (APK'yı yeniden kurmana gerek kalmaz).
+
+**Desteklenen cihazlar:** Android 5.0 (API 21) ve üstü: telefon, tablet, Android TV / Google TV kutuları.
+Android 4.x desteklenmez: o sürümlerin içindeki tarayıcı motoru HLS/DASH yayınlarını oynatamaz.
+Cihazdaki *Android System WebView* (ya da Chrome) Play Store'dan güncel tutulmalı.
+
+**Uygulamanın eklediği şeyler:** tam ekran video + otomatik yatay, ekran kapanmaz, geri tuşu (sayfa geri → çıkmak için iki kez bas),
+pencere içinde pencere (PiP, Android 8+), uzaktan kumanda tuşları (kanal +/−, oynat/duraklat), Android TV ana ekranında simge,
+http:// ve https:// sunucular, dosya seçici (M3U yükleme), bağlantı koparsa "Tekrar dene" ekranı, sunucu adresini sonradan değiştirme
+(profil menüsü → *Sunucuyu değiştir*).
+
+## APK'yı üretmek
+
+### Yöntem 1 — GitHub (bilgisayar gerekmez, telefondan da olur)
+1. github.com'da (ücretsiz) yeni bir **private** depo oluştur.
+2. Bu klasörün **içindekileri** (`.github` klasörü dahil) depoya yükle (web arayüzünde *Add file → Upload files*; gizli `.github` klasörünü de seçtiğinden emin ol).
+3. Depoda **Actions** sekmesi → **APK derle** → **Run workflow**. 3-5 dakika sürer.
+4. Bitince çalışmanın sayfasındaki **Artifacts** bölümünden `Nova-IPTV-apk` dosyasını indir (zip içinde `Nova-IPTV.apk`).
+
+### Yöntem 2 — Android Studio
+Klasörü *Open* ile aç, **Build → Build Bundle(s) / APK(s) → Build APK(s)**. Çıktı: `app/build/outputs/apk/release/app-release.apk`.
+Komut satırı: `./gradlew assembleRelease` (JDK 17 + Android SDK 34 gerekir).
+
+## Sunucuya koymak (siteden indirme)
+APK'yı Nova sunucunun **`data/app/`** klasörüne yükle (Pterodactyl dosya yöneticisi; klasör yoksa oluştur). Dosya adı önemli değil, en yenisi kullanılır
+(örn. `Nova-IPTV.apk`). Sonra sitede profil menüsünde ve giriş sayfasında **Android uygulamasını indir** bağlantısı görünür.
+Kullanıcılar telefonda indirirken Android "bilinmeyen kaynaklardan yükle" iznini isteyebilir; bu normaldir.
+
+## Ayarlar
+- Uygulama ilk açılışta sunucu adresini sorar. Kutuya hazır gelen adres `gradle.properties` içindeki `NOVA_DEFAULT_URL` değeridir; kendi adresini yazıp yeniden derleyebilirsin.
+- Sürüm numarası: `app/build.gradle` içinde `versionName` / `versionCode`. Güncelleme yayınlarken `versionCode` değerini artır.
+
+## İmza anahtarı hakkında
+`keystore/nova-release.jks` (parola `novaiptv2026`, anahtar adı `nova`) bu projeyle birlikte gelir; böylece her derlemede aynı imza kullanılır ve yeni APK eskisinin üstüne kurulabilir.
+Uygulamayı Play Store'a koymayacaksan sorun değil. Depoyu herkese açık yapma; Play Store'a çıkacaksan kendi anahtarını üretip `app/build.gradle` içindeki bilgileri değiştir.
+
+## Bilinen sınırlar
+- Yönetim panelindeki yedek / CSV indirmeleri uygulama içinde çalışmayabilir; yönetim işlerini tarayıcıdan yap.
+- Arka planda ses/video devam etmez (ana ekrana çıkınca duraklar); video tam ekrandayken ana ekrana çıkarsan PiP'e geçer.
