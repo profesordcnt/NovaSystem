@@ -8,7 +8,7 @@ Android 4.x desteklenmez: o sürümlerin içindeki tarayıcı motoru HLS/DASH ya
 Cihazdaki *Android System WebView* (ya da Chrome) Play Store'dan güncel tutulmalı.
 
 **Uygulamanın eklediği şeyler:** tam ekran video + otomatik yatay, ekran kapanmaz, geri tuşu (sayfa geri → çıkmak için iki kez bas),
-pencere içinde pencere (PiP, Android 8+), sayfa yüklenirken ince ilerleme çubuğu, internet geri gelince otomatik yenileme, ayarlar (yatay kilit / PiP / ekran açık kalsın: profil menüsü → *Uygulama ayarları*), yeni sürüm bildirimi, arka planda ses (bildirimden durdurulur; Android 13+ ilk açılışta bildirim izni ister), uzaktan kumanda tuşları (kanal +/−, oynat/duraklat), Android TV ana ekranında simge,
+pencere içinde pencere (PiP, Android 8+), sayfa yüklenirken ince ilerleme çubuğu, internet geri gelince otomatik yenileme, ayarlar (yatay kilit / PiP / ekran açık kalsın: profil menüsü → *Uygulama ayarları*), yeni QR kamera tarama, sürüm bildirimi, arka planda ses (bildirimden durdurulur; Android 13+ ilk açılışta bildirim izni ister), uzaktan kumanda tuşları (kanal +/−, oynat/duraklat), Android TV ana ekranında simge,
 http:// ve https:// sunucular, dosya seçici (M3U yükleme), bağlantı koparsa "Tekrar dene" ekranı, sunucu adresini sonradan değiştirme
 (profil menüsü → *Sunucuyu değiştir*).
 

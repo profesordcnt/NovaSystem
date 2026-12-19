@@ -28,6 +28,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.DownloadListener;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
+import org.json.JSONObject;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -52,7 +55,7 @@ import android.widget.Toast;
  * Tüm arayüz ve hesap işleri sunucudaki siteden gelir; site güncellenince uygulama da güncellenmiş olur.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "1.2.0";
+    private static final String VERSION = "1.3.0";
     private static final int REQ_FILE = 77;
 
     private SharedPreferences prefs;
@@ -419,6 +422,15 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); stopBgService(); if (web != null) { web.onResume(); } }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
+        if (req == IntentIntegrator.REQUEST_CODE) {
+            IntentResult r = IntentIntegrator.parseActivityResult(req, res, data);
+            String text = r == null ? null : r.getContents();
+            if (text != null && web != null) {
+                // JSONObject.quote: metni güvenle JS dizesine çevirir
+                web.evaluateJavascript("window.onNovaScan&&window.onNovaScan(" + JSONObject.quote(text) + ")", null);
+            }
+            return;
+        }
         if (req == REQ_FILE && fileCb != null) {
             Uri[] r = WebChromeClient.FileChooserParams.parseResult(res, data);
             fileCb.onReceiveValue(r); fileCb = null; return;
@@ -448,6 +460,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setPlaying(boolean on, String title) {
             playing = on;
             if (title != null && !title.trim().isEmpty()) playTitle = title.trim();
+        }
+        @JavascriptInterface public void scanQr() {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    new IntentIntegrator(MainActivity.this)
+                            .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                            .setPrompt("Cihazın ekranındaki QR kodu çerçeveye al")
+                            .setBeepEnabled(false)
+                            .setOrientationLocked(false)
+                            .initiateScan();
+                } catch (Exception e) { Toast.makeText(MainActivity.this, "Kamera açılamadı.", Toast.LENGTH_SHORT).show(); }
+            } });
         }
         @JavascriptInterface public void exit() { runOnUiThread(new Runnable() { @Override public void run() { finish(); } }); }
     }
