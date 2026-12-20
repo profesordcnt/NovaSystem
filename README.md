@@ -12,6 +12,8 @@ pencere içinde pencere (PiP, Android 8+), sayfa yüklenirken ince ilerleme çub
 http:// ve https:// sunucular, dosya seçici (M3U yükleme), bağlantı koparsa "Tekrar dene" ekranı, sunucu adresini sonradan değiştirme
 (profil menüsü → *Sunucuyu değiştir*).
 
+**1.5.0:** düşük RAM'li cihazı (≤ 3 GB ya da Android'in "düşük RAM" işareti) tanıyıp siteyi *Hafif mod*da açar; geri tuşu önce sitedeki açık pencereyi / tam ekranı kapatır, sonra sayfa geri / çıkış.
+
 ## APK'yı üretmek
 
 ### Yöntem 1 — GitHub (bilgisayar gerekmez, telefondan da olur)

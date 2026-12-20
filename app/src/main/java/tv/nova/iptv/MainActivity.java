@@ -57,7 +57,7 @@ import android.widget.Toast;
  * Tüm arayüz ve hesap işleri sunucudaki siteden gelir; site güncellenince uygulama da güncellenmiş olur.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "1.4.0";
+    private static final String VERSION = "1.5.0";
     private static final int REQ_FILE = 77;
 
     private SharedPreferences prefs;
@@ -177,9 +177,20 @@ public class MainActivity extends Activity {
         return m.isEmpty() ? isTvDevice() : "tv".equals(m);
     }
 
+    private boolean lowRam() {
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (am == null) return false;
+            if (android.os.Build.VERSION.SDK_INT >= 19 && am.isLowRamDevice()) return true;
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            return mi.totalMem > 0 && mi.totalMem <= 3L * 1024 * 1024 * 1024;
+        } catch (Exception e) { return false; }
+    }
+
     private void applyUa() {
         if (web == null || baseUa.isEmpty()) return;
-        web.getSettings().setUserAgentString(baseUa + " NovaApp/" + VERSION + " Android" + (tvMode() ? " NovaTV" : ""));
+        web.getSettings().setUserAgentString(baseUa + " NovaApp/" + VERSION + " Android" + (tvMode() ? " NovaTV" : "") + (lowRam() ? " NovaLite" : ""));
     }
 
     private void startFlow() {
@@ -423,7 +434,23 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (customView != null) { hideCustom(); return; }
         if (errorBox != null && errorBox.getVisibility() == View.VISIBLE) { finish(); return; }
+        if (web != null && pageReady) {
+            web.evaluateJavascript("(function(){try{return window.novaBack?window.novaBack():false}catch(e){return false}})()", new ValueCallback<String>() {
+                @Override public void onReceiveValue(String v) {
+                    if ("true".equals(v)) return;
+                    if (web != null && web.canGoBack()) { web.goBack(); return; }
+                    exitOnDoubleBack();
+                }
+            });
+            return;
+        }
         if (web != null && web.canGoBack()) { web.goBack(); return; }
+        exitOnDoubleBack();
+    }
+
+    private boolean pageReady = true;
+
+    private void exitOnDoubleBack() {
         long now = System.currentTimeMillis();
         if (now - lastBack < 2000) finish();
         else { lastBack = now; Toast.makeText(this, "Çıkmak için tekrar geri bas", Toast.LENGTH_SHORT).show(); }
