@@ -57,7 +57,7 @@ import android.widget.Toast;
  * Tüm arayüz ve hesap işleri sunucudaki siteden gelir; site güncellenince uygulama da güncellenmiş olur.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "1.3.2";
+    private static final String VERSION = "1.4.0";
     private static final int REQ_FILE = 77;
 
     private SharedPreferences prefs;
@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private ProgressBar bar;
     private ConnectivityManager.NetworkCallback netCb;
     private boolean clearHist = false;
+    private String baseUa = "";
     private boolean playing = false;
     private String playTitle = "Nova IPTV";
     private static MainActivity inst;
@@ -116,7 +117,7 @@ public class MainActivity extends Activity {
         watchNetwork();
         baseUrl = prefs.getString("url", "");
         showLastCrash();
-        if (baseUrl.isEmpty()) askServer(true); else load();
+        startFlow();
     }
 
     // ───────── çökme kaydı: uygulama çökerse bir sonraki açılışta nedenini gösterir ─────────
@@ -160,6 +161,49 @@ public class MainActivity extends Activity {
         while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
         Uri u = Uri.parse(s);
         return (u.getHost() == null || u.getHost().isEmpty()) ? "" : s;
+    }
+
+    // ───────── cihaz türü: ilk kurulumda sorulur (telefon / TV) ─────────
+    private boolean isTvDevice() {
+        try {
+            android.app.UiModeManager um = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
+            if (um != null && um.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        } catch (Exception ignored) { }
+        return getPackageManager().hasSystemFeature("android.software.leanback") || !getPackageManager().hasSystemFeature("android.hardware.touchscreen");
+    }
+
+    private boolean tvMode() {
+        String m = prefs.getString("mode", "");
+        return m.isEmpty() ? isTvDevice() : "tv".equals(m);
+    }
+
+    private void applyUa() {
+        if (web == null || baseUa.isEmpty()) return;
+        web.getSettings().setUserAgentString(baseUa + " NovaApp/" + VERSION + " Android" + (tvMode() ? " NovaTV" : ""));
+    }
+
+    private void startFlow() {
+        if (prefs.getString("mode", "").isEmpty()) askMode();
+        else if (baseUrl.isEmpty()) askServer(true);
+        else load();
+    }
+
+    private void askMode() {
+        final int[] sel = { isTvDevice() ? 1 : 0 };
+        new AlertDialog.Builder(this)
+                .setTitle("Bu cihazı nasıl kullanacaksın?")
+                .setSingleChoiceItems(new String[] { "Telefon / tablet (dokunmatik)", "Televizyon (kumanda ile)" }, sel[0], new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) { sel[0] = which; }
+                })
+                .setCancelable(false)
+                .setPositiveButton("Devam", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        prefs.edit().putString("mode", sel[0] == 1 ? "tv" : "phone").apply();
+                        applyUa();
+                        startFlow();
+                    }
+                })
+                .show();
     }
 
     private void askServer(final boolean first) {
@@ -239,7 +283,8 @@ public class MainActivity extends Activity {
         ws.setSupportZoom(false);
         ws.setLoadWithOverviewMode(true);
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
-        ws.setUserAgentString(ws.getUserAgentString() + " NovaApp/" + VERSION + " Android");
+        baseUa = ws.getUserAgentString();
+        applyUa();
         CookieManager.getInstance().setAcceptCookie(true);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
@@ -487,6 +532,12 @@ public class MainActivity extends Activity {
     /** Site tarafı bu köprüyü window.NovaApp olarak görür. */
     private class Bridge {
         @JavascriptInterface public String version() { return VERSION; }
+        @JavascriptInterface public String getMode() { return tvMode() ? "tv" : "phone"; }
+        @JavascriptInterface public void setMode(final String m) {
+            if (!"tv".equals(m) && !"phone".equals(m)) return;
+            prefs.edit().putString("mode", m).apply();
+            runOnUiThread(new Runnable() { @Override public void run() { applyUa(); } });
+        }
         @JavascriptInterface public void changeServer() { runOnUiThread(new Runnable() { @Override public void run() { askServer(false); } }); }
         @JavascriptInterface public String getSettings() {
             return "{\"landscape\":" + pref("landscape") + ",\"pip\":" + pref("pip") + ",\"awake\":" + pref("awake") + ",\"bg\":" + pref("bg") + "}";

@@ -1,4 +1,4 @@
-git add.gradle/
+.gradle/
 build/
 app/build/
 local.properties
