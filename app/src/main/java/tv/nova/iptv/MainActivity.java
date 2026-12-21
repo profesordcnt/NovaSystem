@@ -57,7 +57,7 @@ import android.widget.Toast;
  * Tüm arayüz ve hesap işleri sunucudaki siteden gelir; site güncellenince uygulama da güncellenmiş olur.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "1.5.0";
+    private static final String VERSION = "1.5.1";
     private static final int REQ_FILE = 77;
 
     private SharedPreferences prefs;
@@ -584,6 +584,7 @@ public class MainActivity extends Activity {
                             .setPrompt("Cihazın ekranındaki QR kodu çerçeveye al")
                             .setBeepEnabled(false)
                             .setOrientationLocked(false)
+                            .setCaptureActivity(PortraitCaptureActivity.class)
                             .initiateScan();
                 } catch (Throwable e) { Toast.makeText(MainActivity.this, "Kamera açılamadı.", Toast.LENGTH_SHORT).show(); }
             } });
