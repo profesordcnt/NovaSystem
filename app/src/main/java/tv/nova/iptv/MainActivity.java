@@ -57,7 +57,7 @@ import android.widget.Toast;
  * Tüm arayüz ve hesap işleri sunucudaki siteden gelir; site güncellenince uygulama da güncellenmiş olur.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "1.5.1";
+    private static final String VERSION = "1.6.0";
     private static final int REQ_FILE = 77;
 
     private SharedPreferences prefs;
@@ -575,6 +575,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void setPlaying(boolean on, String title) {
             playing = on;
             if (title != null && !title.trim().isEmpty()) playTitle = title.trim();
+        }
+        @JavascriptInterface public void setTheme(String bg, String accent) {
+            try { getSharedPreferences("nova", 0).edit().putString("themeBg", bg).putString("themeAccent", accent).apply(); } catch (Throwable ignored) {}
         }
         @JavascriptInterface public void scanQr() {
             runOnUiThread(new Runnable() { @Override public void run() {

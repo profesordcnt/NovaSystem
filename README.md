@@ -12,6 +12,8 @@ pencere içinde pencere (PiP, Android 8+), sayfa yüklenirken ince ilerleme çub
 http:// ve https:// sunucular, dosya seçici (M3U yükleme), bağlantı koparsa "Tekrar dene" ekranı, sunucu adresini sonradan değiştirme
 (profil menüsü → *Sunucuyu değiştir*).
 
+**1.6.0:** QR tarama ekranı yenilendi: dikey, sitede seçili temanın renkleri, yuvarlak çerçeve + tarama çizgisi, fener ve "kodu elle gireceğim" düğmesi.
+
 **1.5.1:** QR kamera ekranı artık dikey (telefonu yatay tutmak gerekmez).
 
 **1.5.0:** düşük RAM'li cihazı (≤ 3 GB ya da Android'in "düşük RAM" işareti) tanıyıp siteyi *Hafif mod*da açar; geri tuşu önce sitedeki açık pencereyi / tam ekranı kapatır, sonra sayfa geri / çıkış.
