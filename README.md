@@ -12,6 +12,8 @@ pencere içinde pencere (PiP, Android 8+), sayfa yüklenirken ince ilerleme çub
 http:// ve https:// sunucular, dosya seçici (M3U yükleme), bağlantı koparsa "Tekrar dene" ekranı, sunucu adresini sonradan değiştirme
 (profil menüsü → *Sunucuyu değiştir*).
 
+**1.7.0:** WebView (Chrome 85 altı) eskiyse açılışta bir kez uyarır ve Play Store güncelleme sayfasını açar; `NovaApp.webView()` köprüsü; site tarafında Tarayıcı/cihaz testi sayfası (`/tani.html`).
+
 **1.6.0:** QR tarama ekranı yenilendi: dikey, sitede seçili temanın renkleri, yuvarlak çerçeve + tarama çizgisi, fener ve "kodu elle gireceğim" düğmesi.
 
 **1.5.1:** QR kamera ekranı artık dikey (telefonu yatay tutmak gerekmez).

@@ -57,7 +57,7 @@ import android.widget.Toast;
  * Tüm arayüz ve hesap işleri sunucudaki siteden gelir; site güncellenince uygulama da güncellenmiş olur.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "1.6.0";
+    private static final String VERSION = "1.7.0";
     private static final int REQ_FILE = 77;
 
     private SharedPreferences prefs;
@@ -193,6 +193,31 @@ public class MainActivity extends Activity {
         web.getSettings().setUserAgentString(baseUa + " NovaApp/" + VERSION + " Android" + (tvMode() ? " NovaTV" : "") + (lowRam() ? " NovaLite" : ""));
     }
 
+    /** UA içinden WebView (Chrome) ana sürümü; bulunamazsa 0 */
+    private int webViewMajor() {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(baseUa);
+            return m.find() ? Integer.parseInt(m.group(1)) : 0;
+        } catch (Throwable e) { return 0; }
+    }
+
+    /** WebView çok eskiyse (Chrome < 85) bir kez uyar: ekranlar bozuk/yavaş çalışabilir, güncelleme önerilir. */
+    private void checkWebView() {
+        final int v = webViewMajor();
+        if (v == 0 || v >= 85) return;
+        if (prefs.getInt("wvWarned", 0) == v) return;   // aynı sürüm için tekrar sorma
+        new AlertDialog.Builder(this)
+                .setTitle("WebView güncel değil")
+                .setMessage("Cihazındaki Android System WebView çok eski (Chrome " + v + "). Nova bazı ekranları bozuk gösterebilir ve yavaş çalışabilir.\n\nMümkünse Play Store'dan \"Android System WebView\" uygulamasını güncelle.")
+                .setPositiveButton("Güncelle", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.webview"))); }
+                    catch (Throwable e) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview"))); } catch (Throwable e2) { Toast.makeText(MainActivity.this, "Bu cihazda Play Store bulunamadı.", Toast.LENGTH_LONG).show(); } }
+                } })
+                .setNeutralButton("Bir daha sorma", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int w) { prefs.edit().putInt("wvWarned", v).apply(); } })
+                .setNegativeButton("Şimdi değil", null)
+                .show();
+    }
+
     private void startFlow() {
         if (prefs.getString("mode", "").isEmpty()) askMode();
         else if (baseUrl.isEmpty()) askServer(true);
@@ -296,6 +321,7 @@ public class MainActivity extends Activity {
         ws.setCacheMode(WebSettings.LOAD_DEFAULT);
         baseUa = ws.getUserAgentString();
         applyUa();
+        checkWebView();
         CookieManager.getInstance().setAcceptCookie(true);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
@@ -576,6 +602,7 @@ public class MainActivity extends Activity {
             playing = on;
             if (title != null && !title.trim().isEmpty()) playTitle = title.trim();
         }
+        @JavascriptInterface public int webView() { return webViewMajor(); }
         @JavascriptInterface public void setTheme(String bg, String accent) {
             try { getSharedPreferences("nova", 0).edit().putString("themeBg", bg).putString("themeAccent", accent).apply(); } catch (Throwable ignored) {}
         }
